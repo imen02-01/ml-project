@@ -60,7 +60,7 @@ def prepare_data(csv_path, test_size=0.2, random_state=1):
 
 
 # ===================== 2. ENTRAÎNEMENT DU MODÈLE =====================
-def train_model(x_train, y_train, n_estimators=100, random_state=42):
+def train_model(x_train, y_train, n_estimators=100, max_depth=None, random_state=42):
     """
     Entraîne un modèle Random Forest.
 
@@ -68,21 +68,22 @@ def train_model(x_train, y_train, n_estimators=100, random_state=42):
         x_train (DataFrame): variables explicatives d'entraînement.
         y_train (Series): cible d'entraînement.
         n_estimators (int): nombre d'arbres dans la forêt.
+        max_depth (int | None): profondeur maximale des arbres (None = illimitée).
         random_state (int): graine aléatoire pour la reproductibilité.
 
     Returns:
         RandomForestClassifier: le modèle entraîné.
     """
     # Créer le modèle avec ses paramètres
-    model = RandomForestClassifier(n_estimators=n_estimators, random_state=random_state)
+    model = RandomForestClassifier(
+        n_estimators=n_estimators, max_depth=max_depth, random_state=random_state
+    )
 
     # Entraîner le modèle sur les données d'entraînement
     model.fit(x_train, y_train)
 
     print("[train_model] Modèle entraîné.")
     return model
-
-
 # ===================== 3. ÉVALUATION DU MODÈLE =====================
 def evaluate_model(model, x_test, y_test):
     """
@@ -148,3 +149,33 @@ def load_model(path="classifier.joblib"):
 
     print(f"[load_model] Modèle chargé depuis {path}")
     return model
+
+
+# ===================== 6. PRÉDICTION =====================
+FEATURES = [
+    "CreditScore", "Gender", "Age", "Tenure", "Balance",
+    "NumOfProducts", "HasCrCard", "IsActiveMember", "EstimatedSalary",
+]
+
+
+def predict_model(model, features):
+    """
+    Prédit si un client va quitter la banque (churn).
+
+    Args:
+        model: modèle entraîné.
+        features (dict): caractéristiques du client (Gender = "Female" ou "Male").
+
+    Returns:
+        int: 0 (le client reste) ou 1 (le client part).
+    """
+    data = dict(features)
+
+    # Même encodage que dans prepare_data : Female=0, Male=1
+    gender = str(data["Gender"]).strip().capitalize()
+    if gender not in ("Female", "Male"):
+        raise ValueError("Gender doit être 'Female' ou 'Male'")
+    data["Gender"] = 0 if gender == "Female" else 1
+
+    df = pd.DataFrame([data])[FEATURES]
+    return int(model.predict(df)[0])
