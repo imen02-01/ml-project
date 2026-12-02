@@ -8,12 +8,17 @@ Chaque fonction correspond à une étape du notebook Jupyter.
 # ===================== IMPORTS =====================
 import os  # pour vérifier l'existence des fichiers
 import joblib  # pour sauvegarder / charger le modèle
+import mlflow  # suivi des expériences
+import mlflow.sklearn  # enregistrement des modèles scikit-learn
 import pandas as pd  # pour manipuler les données (DataFrame)
 from sklearn.ensemble import RandomForestClassifier  # le modèle
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
 )  # métriques
 from sklearn.model_selection import train_test_split  # découpage train/test
 
@@ -84,6 +89,8 @@ def train_model(x_train, y_train, n_estimators=100, max_depth=None, random_state
 
     print("[train_model] Modèle entraîné.")
     return model
+
+
 # ===================== 3. ÉVALUATION DU MODÈLE =====================
 def evaluate_model(model, x_test, y_test):
     """
@@ -179,3 +186,70 @@ def predict_model(model, features):
 
     df = pd.DataFrame([data])[FEATURES]
     return int(model.predict(df)[0])
+
+
+# ===================== 7. SUIVI AVEC MLFLOW =====================
+MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
+MLFLOW_EXPERIMENT = "Churn_Prediction"
+
+
+def setup_mlflow():
+    """Configure MLflow : où stocker les runs et dans quelle expérience."""
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+
+
+def train_with_mlflow(
+    x_train,
+    x_test,
+    y_train,
+    y_test,
+    n_estimators=100,
+    max_depth=None,
+    random_state=42,
+    model_path="classifier.joblib",
+):
+    """
+    Entraîne le modèle et enregistre le run dans MLflow
+    (paramètres, métriques, modèle, artefact).
+
+    Returns:
+        tuple: (modèle entraîné, accuracy)
+    """
+    setup_mlflow()
+
+    with mlflow.start_run():
+        # 1. Enregistrer les hyperparamètres
+        mlflow.log_param("n_estimators", n_estimators)
+        mlflow.log_param("max_depth", max_depth)
+        mlflow.log_param("random_state", random_state)
+
+        # 2. Entraîner et évaluer (fonctions déjà existantes)
+        model = train_model(
+            x_train,
+            y_train,
+            n_estimators=n_estimators,
+            max_depth=max_depth,
+            random_state=random_state,
+        )
+        accuracy, _ = evaluate_model(model, x_test, y_test)
+
+        # 3. Enregistrer les métriques
+        y_pred = model.predict(x_test)
+        mlflow.log_metric("accuracy", accuracy)
+        mlflow.log_metric("precision", precision_score(y_test, y_pred))
+        mlflow.log_metric("recall", recall_score(y_test, y_pred))
+        mlflow.log_metric("f1_score", f1_score(y_test, y_pred))
+
+        # 4. Enregistrer le modèle dans MLflow
+        mlflow.sklearn.log_model(
+            model,
+            name="random_forest_model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+        # 5. Sauvegarder le fichier .joblib et le joindre comme artefact
+        save_model(model, model_path)
+        mlflow.log_artifact(model_path)
+
+    return model, accuracy

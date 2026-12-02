@@ -17,10 +17,10 @@ import argparse
 # Importer les fonctions du pipeline
 from model_pipeline import (
     prepare_data,
-    train_model,
     evaluate_model,
     save_model,
     load_model,
+    train_with_mlflow,
 )
 
 # Chemins des fichiers (modifiables ici en un seul endroit)
@@ -58,10 +58,10 @@ def main():
     print("\n===== ÉTAPE 1/5 : Préparation des données =====")
     x_train, x_test, y_train, y_test = prepare_data(DATA_PATH)
 
-    # ÉTAPES 2 et 3 : entraînement puis sauvegarde du modèle
+    # ÉTAPES 2 et 3 : entraînement (suivi MLflow) puis sauvegarde du modèle
     if args.train or args.all:
-        print("\n===== ÉTAPE 2/5 : Entraînement du modèle =====")
-        model = train_model(x_train, y_train)
+        print("\n===== ÉTAPE 2/5 : Entraînement du modèle (suivi MLflow) =====")
+        model, _ = train_with_mlflow(x_train, x_test, y_train, y_test)
 
         print("\n===== ÉTAPE 3/5 : Sauvegarde du modèle =====")
         save_model(model, MODEL_PATH)

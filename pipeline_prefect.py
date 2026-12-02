@@ -6,6 +6,7 @@ Usage :
     python pipeline_prefect.py --flow evaluate
     python pipeline_prefect.py --flow all
     python pipeline_prefect.py --flow api
+    python pipeline_prefect.py --flow mlflow
 """
 
 import argparse
@@ -94,7 +95,7 @@ def prepare_data():
 
 @task(name="Entraînement du modèle")
 def train_model():
-    # main.py --train entraîne ET sauvegarde le modèle
+    # main.py --train entraîne, suit le run avec MLflow ET sauvegarde le modèle
     run_cmd([sys.executable, "main.py", "--train"])
 
 
@@ -136,6 +137,28 @@ def run_api():
     )
 
 
+@task(name="Lancer l'interface MLflow")
+def run_mlflow_ui():
+    logger = get_run_logger()
+    logger.info("MLflow UI sur http://127.0.0.1:5000 (Ctrl+C pour arrêter)")
+    # subprocess.run direct : le serveur tourne en continu
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mlflow",
+            "ui",
+            "--backend-store-uri",
+            "sqlite:///mlflow.db",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "5000",
+        ],
+        check=False,
+    )
+
+
 # ------------------------------- FLOWS -------------------------------
 @flow(name="install")
 def install_flow():
@@ -167,6 +190,11 @@ def api_flow():
     run_api()
 
 
+@flow(name="mlflow")
+def mlflow_flow():
+    run_mlflow_ui()
+
+
 @flow(name="all")
 def all_flow():
     install_dependencies()
@@ -185,6 +213,7 @@ FLOWS = {
     "entrainement": train_flow,
     "evaluate": evaluate_flow,
     "api": api_flow,
+    "mlflow": mlflow_flow,
 }
 
 if __name__ == "__main__":

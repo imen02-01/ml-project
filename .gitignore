@@ -3,3 +3,8 @@ __pycache__/
 .pytest_cache/
 *.pyc
 classifier.joblib
+mlflow.db
+mlruns/
+app_backup.py
+classifier_backup.joblib
+backup_avant_mlflow/
