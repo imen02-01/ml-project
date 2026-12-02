@@ -1,11 +1,11 @@
-"""Atelier 3 : pipeline Prefect.
-
+"""
 Usage :
     python pipeline_prefect.py --flow install
     python pipeline_prefect.py --flow code
     python pipeline_prefect.py --flow train
     python pipeline_prefect.py --flow evaluate
     python pipeline_prefect.py --flow all
+    python pipeline_prefect.py --flow api
 """
 
 import argparse
@@ -17,8 +17,8 @@ from prefect import flow, task, get_run_logger
 
 MODEL_PATH = "classifier.joblib"
 
-# On analyse seulement nos 3 fichiers (sinon venv/ est scanné : très lent)
-PROJECT_FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+# On analyse seulement nos fichiers (sinon venv/ est scanné : très lent)
+PROJECT_FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 
 TEST_FILE = Path("tests/test_model_pipeline.py")
 TEST_CONTENT = '''"""Exemple de test unitaire."""
@@ -26,13 +26,14 @@ import model_pipeline
 
 
 def test_functions_exist():
-    """Vérifie que les 5 fonctions du pipeline existent."""
+    """Vérifie que les fonctions du pipeline existent."""
     for name in (
         "prepare_data",
         "train_model",
         "evaluate_model",
         "save_model",
         "load_model",
+        "predict_model",
     ):
         assert callable(getattr(model_pipeline, name))
 '''
@@ -115,6 +116,26 @@ def evaluate_model():
     run_cmd([sys.executable, "main.py", "--evaluate"])
 
 
+@task(name="Lancer l'API FastAPI")
+def run_api():
+    logger = get_run_logger()
+    logger.info("API sur http://127.0.0.1:8000/docs (Ctrl+C pour arrêter)")
+    # subprocess.run direct (pas run_cmd) : le serveur tourne en continu
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8000",
+        ],
+        check=False,
+    )
+
+
 # ------------------------------- FLOWS -------------------------------
 @flow(name="install")
 def install_flow():
@@ -141,6 +162,11 @@ def evaluate_flow():
     evaluate_model()
 
 
+@flow(name="api")
+def api_flow():
+    run_api()
+
+
 @flow(name="all")
 def all_flow():
     install_dependencies()
@@ -158,6 +184,7 @@ FLOWS = {
     "train": train_flow,
     "entrainement": train_flow,
     "evaluate": evaluate_flow,
+    "api": api_flow,
 }
 
 if __name__ == "__main__":
